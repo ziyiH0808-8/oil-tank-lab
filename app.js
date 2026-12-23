@@ -98,11 +98,12 @@ function start(){
       set("best-stat",best.length===1?best[0].method.short:best.length?"並列":"空槽");
       set("best-error",reference?percent(min)+"%":"解析容量 0 L");
       set("tank-heading","3D 油罐與液位｜"+shapeNames[state.shape]);
+      set("tank-height","總高度 H = "+number(2*state.R,3)+" m");
       set("tank-status","h = "+number(h,3)+" m"+(state.level===100?"（已滿槽）":state.level===0?"（空槽）":""));
       set("result-caption","每種方法 "+state.n+" 次求值　｜　滿槽 "+number(full)+" L");
       set("result-note","梯形與辛普森使用 "+(state.n-1)+" 個等分及共用節點。三點高斯分成 "+state.n/3+" 個小區間，每段取 3 個內部點。");
       $("results").innerHTML=rules.map(r=>`<tr class="${best.length===1&&best[0]===r?"best":""}"><td><a class="method-label" style="--series:${r.method.color}" href="#${r.method.id}"><i class="dot"></i>${r.method.short}</a></td><td>${fixed(r.volume)}</td><td>${percent(r.absolute)}</td><td>${percent(r.relative)}</td></tr>`).join("");
-      $("tank").setAttribute("aria-label",shapeNames[state.shape]+"油罐，液位 "+number(state.level)+"%，解析油量 "+number(reference)+" 公升");
+      $("tank").setAttribute("aria-label",shapeNames[state.shape]+"油罐，總高度 "+number(2*state.R,3)+" 公尺，液位高度 "+number(h,3)+" 公尺，解析油量 "+number(reference)+" 公升");
     }else if(page==="comparison"){
       const counts=[...new Set([3,9,21,45,93,189,state.n])].sort((a,b)=>a-b);
       convergence=counts.map(n=>({n,rules:solve({...state,n}).rules}));
@@ -264,8 +265,8 @@ function paintTank(canvas,s,result,camera,cache){
   const bounds=cache.rings.flat().map(transform);
   const xmin=Math.min(...bounds.map(p=>p[0])),xmax=Math.max(...bounds.map(p=>p[0]));
   const ymin=Math.min(...bounds.map(p=>p[1])),ymax=Math.max(...bounds.map(p=>p[1]));
-  const scale=Math.min((w-65)/(xmax-xmin),(h-58)/(ymax-ymin));
-  const project=pt=>{const [x,y,z]=transform(pt);return [w/2+scale*(x-(xmin+xmax)/2),h/2-scale*(y-(ymin+ymax)/2),z];};
+  const scale=Math.min(Math.max(20,w-95)/(xmax-xmin),(h-58)/(ymax-ymin));
+  const project=pt=>{const [x,y,z]=transform(pt);return [w/2-13+scale*(x-(xmin+xmax)/2),h/2-scale*(y-(ymin+ymax)/2),z];};
   ctx.save();
   ctx.beginPath();ctx.ellipse(w*.49,h*.79,w*.30,h*.065,-.08,0,2*Math.PI);
   ctx.fillStyle="rgba(86,61,61,.075)";ctx.fill();ctx.restore();
@@ -295,9 +296,33 @@ function paintTank(canvas,s,result,camera,cache){
   const profiles=cache.rings;
   ctx.strokeStyle="rgba(76,98,115,.65)";ctx.lineWidth=1;
   for(const j of [0,12,24,36]){path(ctx,profiles.map(r=>project(r[j])));ctx.stroke();}
+  const rightEnd=project([L,0,R])[0]>=project([0,0,R])[0]?L:0;
+  paintHeight(ctx,w-27,project([rightEnd,0,2*R]),project([rightEnd,0,0]),R);
+}
+
+function paintHeight(ctx,x,top,bottom,R){
+  ctx.save();
+  const color="#506781", low=bottom[1], high=top[1];
+  ctx.lineWidth=1;
+  ctx.strokeStyle="rgba(80,103,129,.47)";
+  ctx.setLineDash([3,4]);
+  path(ctx,[[top[0],high],[x,high]]);ctx.stroke();
+  path(ctx,[[bottom[0],low],[x,low]]);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle=color;
+  path(ctx,[[x,high],[x,low]]);ctx.stroke();
+  for(const y of [high,low]){path(ctx,[[x-4,y],[x+4,y]]);ctx.stroke();}
+  ctx.translate(x+12,(low+high)/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillStyle=color;
+  ctx.textAlign="center";
+  ctx.font="600 12px system-ui";
+  const label=low-high>85?"H = "+(2*R).toFixed(3)+" m":"H";
+  ctx.fillText(label,0,4);
+  ctx.restore();
 }
 function paintEnd(ctx,w,h,R,depth){
-  const r=Math.min(w*.32,h*.37),cx=w*.48,cy=h*.49,levelY=cy+r-r*depth/R;
+  const r=Math.min(w*.30,h*.37),cx=w*.47,cy=h*.49,levelY=cy+r-r*depth/R;
   ctx.save();
   ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.clip();
   ctx.fillStyle="#e5ebed";ctx.fillRect(cx-r,cy-r,2*r,2*r);
@@ -308,10 +333,11 @@ function paintEnd(ctx,w,h,R,depth){
   ctx.restore();
   ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.strokeStyle="#506476";ctx.lineWidth=2;ctx.stroke();
   if(depth>0){
-    const x=cx+r+10;
+    const x=cx-r-13;
     ctx.strokeStyle="#805141";ctx.setLineDash([4,4]);path(ctx,[[x,cy+r],[x,levelY]]);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle="#805141";ctx.font="600 13px system-ui";ctx.fillText("h",x+5,(cy+r+levelY)/2);
+    ctx.fillStyle="#805141";ctx.font="600 13px system-ui";ctx.fillText("h",x-12,(cy+r+levelY)/2);
   }
+  paintHeight(ctx,cx+r+16,[cx,cy-r],[cx,cy+r],R);
 }
 function marker(ctx,x,y,shape,color,r=4){
   ctx.fillStyle=color;ctx.beginPath();
