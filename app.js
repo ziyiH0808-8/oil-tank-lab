@@ -58,6 +58,10 @@ function start(){
   const fixed=(v,d=5)=>v.toFixed(d), percent=v=>v===null?"—":v.toExponential(4);
   const number=(v,d=2)=>new Intl.NumberFormat("zh-TW",{maximumFractionDigits:d,minimumFractionDigits:d}).format(v);
   const set=(id,value)=>{$(id).textContent=value;};
+  const levelShortcuts=[25,50,75].map(level=>[level,$("quick-"+level)]);
+  const updateShortcuts=()=>levelShortcuts.forEach(([level,button])=>{
+    button.setAttribute("aria-pressed",String(state.level===level));
+  });
   const queuePaint=()=>{
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
@@ -86,10 +90,31 @@ function start(){
       state.preset==="default" ? "預設示範｜平端、內半徑 1 m、直筒長度 3 m。" :
       "自訂油罐｜L 為直筒長度，eᵣ 為每側端蓋的凸出深度。");
   }
+  function updateShapeComparison(){
+    const flat=state.shape==="flat"?result:solve({...state,shape:"flat"});
+    const ellipse=state.shape==="ellipse"?result:solve({...state,shape:"ellipse"});
+    set("shape-conditions","兩種形狀共用內半徑 "+number(state.R,3)+" m、直筒長 "+number(state.L,3)+" m、液位 "+number(state.level)+"%，每種方法各求值 "+state.n+" 次。");
+    set("flat-volume",number(flat.reference)+" L");
+    set("ellipse-volume",number(ellipse.reference)+" L");
+    set("flat-fill","占平端滿槽容量 "+number(flat.fill)+"%");
+    set("ellipse-fill","占橢圓端滿槽容量 "+number(ellipse.fill)+"%");
+    set("shape-extra","+"+number(ellipse.reference-flat.reference)+" L");
+    set("shape-head-depth","單側端蓋深度 "+number(state.ellipse,3)+" m");
+    const readable=v=>v===null?"—":v>0&&v<.0001?v.toExponential(2):number(v,4);
+    $("shape-results").innerHTML=methods.map((m,i)=>{
+      const a=flat.rules[i], b=ellipse.rules[i];
+      return `<tr><th scope="row"><span class="method-label" style="--series:${m.color}"><i class="dot"></i>${m.short}</span></th><td>${readable(a.absolute)}</td><td>${readable(a.relative)}</td><td>${readable(b.absolute)}</td><td>${readable(b.relative)}</td></tr>`;
+    }).join("");
+    const [a,b]=[flat.rules[1],ellipse.rules[1]];
+    set("shape-insight",flat.reference===0?"空槽時兩種形狀的解析油量都是 0 L，相對誤差顯示為「—」。":
+      "以辛普森 1/3 法為例，兩種形狀的絕對誤差都是約 "+readable(a.absolute)+" L。橢圓端的解析油量較大，相對誤差從 "+readable(a.relative)+"% 降到 "+readable(b.relative)+"%。");
+  }
   function refresh(){
     result=solve(state);
     if(page==="overview"){
       const {fill,reference,h,full,rules}=result;
+      updateShortcuts();
+      updateShapeComparison();
       const min=reference?Math.min(...rules.map(v=>v.relative)):null;
       const best=reference?rules.filter(r=>Math.abs(r.relative-min)<1e-10):[];
       set("liquid-stat",number(state.level)+"%");
@@ -160,6 +185,13 @@ function start(){
   field("count",v=>{state.n=v;},validCount,"請輸入 3 至 999 間的奇數，且須為 3 的倍數，例如 9、21 或 45。");
   field("level-number",v=>{state.level=v;},v=>v>=0&&v<=100,"液位請輸入 0 至 100%。");
   $("level").addEventListener("input",e=>{state.level=Number(e.target.value);$("level-number").value=state.level;refresh();});
+  levelShortcuts.forEach(([level,button])=>button.addEventListener("click",()=>{
+    state.level=level;
+    $("level").value=level;
+    $("level-number").value=level;
+    setMessage(defaultMessage);
+    refresh();
+  }));
   $("shape").addEventListener("change",e=>{dimension("shape",e.target.value);sync();refresh();});
   $("count-preset").addEventListener("change",e=>{if(e.target.value){state.n=Number(e.target.value);sync();setMessage(defaultMessage);refresh();}});
   $("case").addEventListener("change",e=>{

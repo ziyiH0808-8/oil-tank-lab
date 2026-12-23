@@ -4,3 +4,17 @@
 @media(max-width:730px){.shell{padding:12px 11px 0}.banner{padding:18px 15px}.banner-mark{display:none}.banner h1 span{display:none}.banner h1{max-width:20ch}.nav a{padding:8px 10px}.dashboard{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.panel,.chart-panel,.node-panel{padding:12px}.level-row{grid-template-columns:minmax(60px,1fr) 72px 98px;gap:6px}.level-row label{grid-column:1/-1}canvas{height:250px}.chart-panel canvas{height:280px}.stats.three .stat{padding:8px 6px}.stats.three .stat strong{font-size:clamp(.95rem,3.6vw,1.36rem)}.sub-banner{padding:12px;gap:8px}.result-caption{margin-top:3px}}
 
 @media(max-width:430px){.tank-panel .section-head{flex-wrap:wrap}.tank-metrics{justify-content:flex-start}}
+
+.level-row{grid-template-columns:auto minmax(60px,1fr) 80px auto 110px}
+.quick-levels{display:flex;gap:4px}
+.quick-levels .button{background:var(--field);color:var(--muted);border-color:#d8cbc8;padding:6px 9px}
+.quick-levels .button[aria-pressed=true]{background:var(--clay-tint);color:var(--clay);border-color:#c9a595}
+.error-formula{margin-top:11px;background:var(--blue-tint);color:#354e67;border-radius:8px;padding:8px 9px;font-size:.82rem;line-height:1.55}
+.shape-volumes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:11px 0}
+.shape-volumes .stat strong{font-size:clamp(1.2rem,2.25vw,1.8rem)}
+.shape-table th[scope=colgroup]{text-align:center}
+.shape-table th[scope=row]{font-weight:650;position:static;background:transparent;color:inherit;text-align:left}
+.shape-table thead tr:nth-child(2) th:first-child{text-align:right}
+.shape-table th[scope=colgroup]:last-child,.shape-table thead tr:nth-child(2) th:nth-child(3),.shape-table tbody td:nth-child(4){border-left:1px solid var(--line)}
+.shape-insight{padding:9px 11px;margin-top:11px;border-radius:8px;background:var(--sage-tint);color:#365649;font-size:.89rem;line-height:1.55}
+@media(max-width:730px){.level-row{grid-template-columns:minmax(65px,1fr) 72px 90px}.level-row label{grid-column:1/-1}.level-row .quick-levels{grid-column:1/3;grid-row:3}.level-row #count-preset{grid-column:3;grid-row:2}.shape-volumes{gap:6px}.shape-volumes .stat{padding:8px;min-height:78px}.shape-volumes .stat strong{font-size:clamp(.95rem,3.55vw,1.2rem)}.shape-volumes .stat span,.shape-volumes .stat small{font-size:.76rem}.shape-table td,.shape-table th{padding:8px}}

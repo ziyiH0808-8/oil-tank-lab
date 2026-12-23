@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="橫置圓柱油罐液位、油量與三種數值積分方法的互動展示。">
 <title>橫置圓柱油罐｜數值積分實驗室</title>
-<link rel="stylesheet" href="./styles.css">
-<script defer src="./app.js"></script>
+<link rel="stylesheet" href="./styles.css?v=compare1">
+<script defer src="./app.js?v=compare1"></script>
 </head>
 <body>
 <div class="shell">
@@ -33,6 +33,11 @@
    <label for="level">液位 <span>（占內徑 %）</span></label>
    <input type="range" id="level" min="0" max="100" step=".01" value="25">
    <input type="number" id="level-number" min="0" max="100" step="any" value="25" aria-label="液位百分比">
+   <div class="quick-levels" role="group" aria-label="液位快捷鍵">
+    <button type="button" id="quick-25" class="button" aria-pressed="true">25%</button>
+    <button type="button" id="quick-50" class="button" aria-pressed="false">50%</button>
+    <button type="button" id="quick-75" class="button" aria-pressed="false">75%</button>
+   </div>
    <label class="visually-hidden" for="count-preset">求值次數預設</label>
    <select id="count-preset"><option value="">求值預設</option><option>9</option><option>21</option><option>45</option><option>93</option></select>
   </div>
@@ -56,9 +61,24 @@
    <div class="section-head"><div><p class="eyebrow">數值驗證</p><h2 id="result-heading">相同求值次數下的比較</h2></div></div>
    <p id="result-caption" class="result-caption"></p>
    <div class="table-wrap"><table><thead><tr><th>積分方法</th><th>估算容量<br><small>L</small></th><th>絕對誤差<br><small>L</small></th><th>相對誤差<br><small>%</small></th></tr></thead><tbody id="results"></tbody></table></div>
+   <p class="error-formula"><strong>相對誤差</strong>＝絕對誤差 ÷ 目前液位的解析油量 × 100%</p>
    <p id="result-note" class="hint"></p>
   </section>
  </div>
+ <section class="panel shape-panel" aria-labelledby="shape-comparison-heading">
+  <div class="section-head"><div><p class="eyebrow">固定條件比較</p><h2 id="shape-comparison-heading">平端與橢圓端</h2></div></div>
+  <p id="shape-conditions" class="hint"></p>
+  <div class="shape-volumes">
+   <article class="stat blue"><span>平端｜解析油量</span><strong id="flat-volume"></strong><small id="flat-fill"></small></article>
+   <article class="stat rose"><span>橢圓端｜解析油量</span><strong id="ellipse-volume"></strong><small id="ellipse-fill"></small></article>
+   <article class="stat clay"><span>橢圓端增加的油量</span><strong id="shape-extra"></strong><small id="shape-head-depth"></small></article>
+  </div>
+  <div class="table-wrap shape-table"><table aria-label="平端與橢圓端的積分誤差比較">
+   <thead><tr><th scope="col" rowspan="2">積分方法</th><th scope="colgroup" colspan="2">平端</th><th scope="colgroup" colspan="2">橢圓端</th></tr><tr><th scope="col">絕對誤差（L）</th><th scope="col">相對誤差（%）</th><th scope="col">絕對誤差（L）</th><th scope="col">相對誤差（%）</th></tr></thead>
+   <tbody id="shape-results"></tbody>
+  </table></div>
+  <p id="shape-insight" class="shape-insight"></p>
+ </section>
 </section>
 <section id="detail" class="view" aria-labelledby="detail-heading" hidden>
  <header id="detail-banner" class="sub-banner"><div><p class="eyebrow">取樣節點與積分權重</p><h2 id="detail-heading"></h2><p id="detail-context"></p></div><a class="button soft" href="#overview">回主畫面</a></header>
