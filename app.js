@@ -7,14 +7,19 @@ const methods = [
 ];
 const shapeNames = {flat:"平端",ellipse:"橢圓端",sphere:"半球端"};
 const defaults = {R:1,L:3,n:9,level:25,shape:"flat",ellipse:0.5,preset:"default"};
+// n 代表截面積求值次數：須為奇數且為 3 的倍數，才能公平比較三種方法。
 const validCount = n => Number.isInteger(n) && n>=3 && n<=999 && n%6===3;
+// 單側端蓋深度：平端為 0，半球端為 R，橢圓端則使用自訂值。
 const endDepth = s => s.shape==="flat" ? 0 : s.shape==="sphere" ? s.R : s.ellipse;
+// 水平截面積 A(z) = 直筒截面積 + 兩側端蓋截面積。
 const areaAt = (s,z) => {
   const w2 = Math.max(0,z*(2*s.R-z));
   return 2*s.L*Math.sqrt(w2)+Math.PI*endDepth(s)/s.R*w2;
 };
+// 以幾何解析式計算目前油量與滿槽容量，作為數值誤差的比較基準。
 function capacity(s){
   const {R,L,level}=s, er=endDepth(s), h=2*R*level/100, full=1000*Math.PI*R*R*(L+4*er/3);
+  // 利用圓弓形對稱性；液位接近兩端時以級數減少浮點相減的精度損失。
   const x=level/50, shallow=Math.min(x,2-x), angle=2*Math.asin(Math.sqrt(shallow/2)), a2=angle*angle;
   const segment=angle<.025 ? angle*a2*(2/3+a2*(-2/15+a2*(4/315-2*a2/2835))) :
     angle-(1-shallow)*Math.sqrt(shallow*(2-shallow));
@@ -22,6 +27,7 @@ function capacity(s){
   const reference=level===100 ? full : 1000*Math.PI*(R*R*L*fraction+er*h*h*(1-h/(3*R)));
   return {h,full,reference,fill:100*reference/full};
 }
+// 三種複合積分法共用 n 次求值，分別建立取樣節點與有效積分權重。
 function solve(s){
   const {n}=s;
   if(!validCount(n)) throw new RangeError("Invalid evaluation count");
@@ -31,22 +37,27 @@ function solve(s){
   const rules=methods.map((method,j)=>{
     const rows=base.map((z,i)=>{
       let weight;
+      // 梯形法係數：端點 1/2、內點 1；辛普森法係數：1、4、2、…、4、1，再乘對應步長因子。
       if(j===0) weight=step*((i===0||i===n-1)?0.5:1);
       if(j===1) weight=step/3*((i===0||i===n-1)?1:i%2?4:2);
+      // 三點高斯法分成 n/3 段，每段使用三個內部高斯節點，並轉換節點與權重。
       if(j===2){
         const local=i%3;
         z=width*(Math.floor(i/3)+0.5+factors[local]/2);
         weight=width/18*gaussWeights[local];
       }
+      // 截面積（m²）乘上有效權重（m）得到體積（m³），再換算為公升。
       const area=areaAt(s,z);
       return {z,area,weight,value:1000*area*weight};
     });
+    // 加總各取樣點的體積貢獻；空槽的解析容量為 0，故相對誤差不定義。
     const volume=rows.reduce((sum,row)=>sum+row.value,0), absolute=Math.abs(volume-reference);
     return {method,rows,volume,absolute,relative:reference>0?100*absolute/reference:null};
   });
   return {h,full,reference,fill,rules};
 }
 
+// 在 Node.js 可獨立測試核心函式；瀏覽器則啟動互動介面。
 if(typeof module!=="undefined") module.exports={capacity,solve,areaAt,endDepth,defaults,validCount,approximate,buildShell,clipOil};
 if(typeof document!=="undefined") start();
 
@@ -62,6 +73,7 @@ function start(){
   const updateShortcuts=()=>levelShortcuts.forEach(([level,button])=>{
     button.setAttribute("aria-pressed",String(state.level===level));
   });
+  // 使用動畫影格排程更新目前頁面的圖形，避免滑桿拖曳時重複繪製。
   const queuePaint=()=>{
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
@@ -90,6 +102,7 @@ function start(){
       state.preset==="default" ? "預設示範｜平端、內半徑 1 m、直筒長度 3 m。" :
       "自訂油罐｜L 為直筒長度，eᵣ 為每側端蓋的凸出深度。");
   }
+  // 固定其他參數，只改變端蓋形狀，比較平端與橢圓端的容量及誤差。
   function updateShapeComparison(){
     const flat=state.shape==="flat"?result:solve({...state,shape:"flat"});
     const ellipse=state.shape==="ellipse"?result:solve({...state,shape:"ellipse"});
@@ -109,6 +122,7 @@ function start(){
     set("shape-insight",flat.reference===0?"空槽時兩種形狀的解析油量都是 0 L，相對誤差顯示為「—」。":
       "以辛普森 1/3 法為例，兩種形狀的絕對誤差都是約 "+readable(a.absolute)+" L。橢圓端的解析油量較大，相對誤差從 "+readable(a.relative)+"% 降到 "+readable(b.relative)+"%。");
   }
+  // 參數改變後重新求解，並同步更新目前頁面的數據、表格與圖形。
   function refresh(){
     result=solve(state);
     if(page==="overview"){
@@ -130,6 +144,7 @@ function start(){
       $("results").innerHTML=rules.map(r=>`<tr class="${best.length===1&&best[0]===r?"best":""}"><td><a class="method-label" style="--series:${r.method.color}" href="#${r.method.id}"><i class="dot"></i>${r.method.short}</a></td><td>${fixed(r.volume)}</td><td>${percent(r.absolute)}</td><td>${percent(r.relative)}</td></tr>`).join("");
       $("tank").setAttribute("aria-label",shapeNames[state.shape]+"油罐，總高度 "+number(2*state.R,3)+" 公尺，液位高度 "+number(h,3)+" 公尺，解析油量 "+number(reference)+" 公升");
     }else if(page==="comparison"){
+      // 收斂分析僅改變求值次數，其餘幾何尺寸與液位保持不變。
       const counts=[...new Set([3,9,21,45,93,189,state.n])].sort((a,b)=>a-b);
       convergence=counts.map(n=>({n,rules:solve({...state,n}).rules}));
       set("comparison-context",shapeNames[state.shape]+"　｜　液位 "+number(state.level)+"%　｜　解析容量 "+number(result.reference)+" L　｜　目前 "+state.n+" 次求值");
@@ -170,6 +185,7 @@ function start(){
     });
     refresh();
   }
+  // 驗證使用者輸入；不合法時恢復原設定，避免異常參數進入數值運算。
   function field(id,apply,check,msg){
     $(id).addEventListener("change",event=>{
       const input=event.currentTarget,v=input.valueAsNumber;
@@ -197,6 +213,7 @@ function start(){
   $("case").addEventListener("change",e=>{
     const p=e.target.value;
     if(p==="default") Object.assign(state,{R:1,L:3,shape:"flat",ellipse:.5});
+    // Tank A1：由平均外周長換算外半徑後扣除板厚，並以 52 mm 作為等效端蓋深度。
     if(p==="a1") Object.assign(state,{R:(9477.33/(2*Math.PI)-8)/1000,L:7.5,shape:"ellipse",ellipse:.052});
     state.preset=p;sync();refresh();
   });
@@ -256,6 +273,7 @@ function ring(x,r,R,n=48){
     return [x,r*Math.cos(angle),R+r*Math.sin(angle)];
   });
 }
+// 依直筒與端蓋曲面建立圓環網格，再連接相鄰圓環形成三維油罐面片。
 function buildShell(s){
   const {R,L}=s, er=endDepth(s), profiles=[];
   if(er)for(let i=10;i>0;i--){const a=i*Math.PI/20;profiles.push([-er*Math.sin(a),R*Math.cos(a)]);}
@@ -269,6 +287,7 @@ function buildShell(s){
   if(!er){faces.push(rings[0],rings[1]);}
   return {faces,rings};
 }
+// 以水平液面 z = h 裁切面片，保留液面以下的部分並求出交點。
 function clipOil(face,h){
   const out=[];
   face.forEach((b,i)=>{
@@ -287,6 +306,7 @@ function paintTank(canvas,s,result,camera,cache){
   const {ctx,w,h}=view,{R,L}=s, er=endDepth(s), level=result.h;
   ctx.fillStyle="#f7f1ed";ctx.fillRect(0,0,w,h);
   if(camera.yaw===90&&camera.pitch===0){paintEnd(ctx,w,h,R,level);return;}
+  // 只有幾何尺寸改變時才重建網格；液位或視角改變可沿用已建立的模型。
   const key=[R,L,er].join(":");
   if(key!==cache.key)Object.assign(cache,buildShell(s),{key});
   const rad=Math.PI/180, a=camera.yaw*rad,b=camera.pitch*rad;
@@ -397,6 +417,7 @@ function scales({ctx,w,h},xTicks,yTicks,labels){
   ctx.save();ctx.translate(13,(p.b+p.t)/2);ctx.rotate(-Math.PI/2);ctx.fillText(labels.y,0,0);ctx.restore();
   return {p,point:(x,y)=>[p.l+x*pw,p.b-y*ph]};
 }
+// 梯形法以直線連接節點；辛普森 1/3 法每三個節點建立一段二次插值曲線。
 function approximate(rows,kind){
   if(kind===0)return rows.map(v=>[v.z,v.area]);
   const all=[];
@@ -433,6 +454,7 @@ function paintDetail(canvas,data,s){
     }
     ctx.strokeStyle=m.color;ctx.lineWidth=2;path(ctx,points);ctx.stroke();
   }
+  // 高斯求積圖標示各子區間邊界，不另繪分段插值近似曲線。
   if(h&&kind===2){
     const panels=s.n/3;ctx.strokeStyle="#9a9593";ctx.setLineDash([4,4]);ctx.lineWidth=1;
     for(let i=0;i<=panels;i++){const x=i*h/panels;path(ctx,[pick([x,0]),pick([x,peak])]);ctx.stroke();}
@@ -449,11 +471,13 @@ function paintDetail(canvas,data,s){
 function paintComparison(canvas,data,current){
   const layout=setupCanvas(canvas);
   if(!layout||!data)return;
+  // 雙對數座標只能表示正數誤差；空槽時不計算相對誤差。
   const {ctx,w,h}=layout, values=data.flatMap(row=>row.rules.map(r=>r.relative)).filter(v=>v>0);
   if(!values.length){
     ctx.fillStyle="#fbf8f4";ctx.fillRect(0,0,w,h);ctx.fillStyle="#625762";ctx.textAlign="center";
     ctx.font="15px system-ui";ctx.fillText("空槽時相對誤差無法定義。",w/2,h/2);return;
   }
+  // 將求值次數與相對誤差轉為 log10 座標，呈現三種方法的收斂趨勢。
   const lx=Math.log10, xMin=lx(data[0].n), xMax=lx(data.at(-1).n);
   const yMin=Math.floor(lx(Math.min(...values))),yMax=Math.ceil(lx(Math.max(...values)));
   const x=v=>(lx(v)-xMin)/(xMax-xMin);
